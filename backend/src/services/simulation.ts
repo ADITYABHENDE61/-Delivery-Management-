@@ -1,6 +1,7 @@
 import { pool } from '../db/pool.js';
 import { haversineKm } from './assignment.js';
 import { canTransition, type OrderStatus } from './orderStatus.js';
+import { publish } from '../realtime.js';
 
 const settings = { speed: 1 as 1 | 2 | 5 | 10, paused: false };
 export function getSimulationSettings() { return { ...settings }; }
@@ -23,6 +24,11 @@ export async function autoCancelPlacedOrders(timeoutSeconds = Number(process.env
       await client.query("INSERT INTO order_events(order_id,from_status,to_status,actor) VALUES($1,'placed','cancelled','system')", [row.id]);
     }
     await client.query('COMMIT');
+    for (const row of expired.rows) {
+      publish('order:auto-cancelled', { id: row.id, status: 'cancelled' });
+      publish('order:updated', { id: row.id, status: 'cancelled' });
+    }
+    if (expired.rows.length) publish('kpi:changed', { reason: 'auto-cancel' });
     return expired.rows.length;
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
@@ -61,11 +67,18 @@ async function moveRiderOnce(riderId: string) {
     await client.query('UPDATE riders SET latitude=$2,longitude=$3 WHERE id=$1', [riderId, newLat, newLng]);
     const arrived = distanceKm <= maxStepKm;
     const nextStatus: OrderStatus | null = arrived ? (toStore ? 'picked_up' : 'delivered') : null;
+    let statusChanged = false;
     if (nextStatus && canTransition(order.status as OrderStatus, nextStatus)) {
       await client.query('UPDATE orders SET status=$2,updated_at=now() WHERE id=$1', [order.id, nextStatus]);
       await client.query('INSERT INTO order_events(order_id,from_status,to_status,actor) VALUES($1,$2,$3,$4)', [order.id, order.status, nextStatus, `rider:${riderId}`]);
+      statusChanged = true;
     }
     await client.query('COMMIT');
+    publish('rider:position', { rider_id: riderId, latitude: newLat, longitude: newLng });
+    if (statusChanged && nextStatus) {
+      publish('order:updated', { id: order.id, status: nextStatus, rider_id: riderId });
+      publish('kpi:changed', { reason: 'simulation-transition' });
+    }
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }

@@ -1,5 +1,6 @@
 import { pool } from '../db/pool.js';
 import { canTransition } from './orderStatus.js';
+import { publish } from '../realtime.js';
 
 export type CandidateRider = { id: string; latitude: number; longitude: number; activeOrders: number };
 
@@ -75,6 +76,9 @@ export async function assignAcceptedOrder(orderId: string, actor = 'system') {
        VALUES($1,'accepted','rider_assigned',$2)`, [orderId, actor],
     );
     await client.query('COMMIT');
+    publish('assignment:created', updated.rows[0]);
+    publish('order:updated', updated.rows[0]);
+    publish('kpi:changed', { reason: 'order-assigned' });
     return updated.rows[0];
   } catch (error) {
     await client.query('ROLLBACK');

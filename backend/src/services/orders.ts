@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../db/pool.js';
 import { canTransition, type OrderStatus } from './orderStatus.js';
+import { publish } from '../realtime.js';
 
 export async function createOrder(input: { storeId: string; customerLat: number; customerLng: number; amount: number }, actorId: string) {
   const client = await pool.connect();
@@ -16,6 +17,8 @@ export async function createOrder(input: { storeId: string; customerLat: number;
     const order = inserted.rows[0];
     await client.query('INSERT INTO order_events(order_id,from_status,to_status,actor) VALUES($1,NULL,$2,$3)', [order.id, order.status, actorId]);
     await client.query('COMMIT');
+    publish('order:created', order);
+    publish('kpi:changed', { reason: 'order-created' });
     return order;
   } catch (error) {
     await client.query('ROLLBACK');
@@ -46,6 +49,8 @@ export async function transitionOrder(orderId: string, next: OrderStatus, actor:
     );
     await client.query('INSERT INTO order_events(order_id,from_status,to_status,actor) VALUES($1,$2,$3,$4)', [orderId, from, next, actor.userId]);
     await client.query('COMMIT');
+    publish('order:updated', updated.rows[0]);
+    publish('kpi:changed', { reason: 'order-status-changed' });
     return updated.rows[0];
   } catch (error) {
     await client.query('ROLLBACK');
