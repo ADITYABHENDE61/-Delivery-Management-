@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { authRouter } from './routes/auth.js';
 import { requireAuth } from './middleware/auth.js';
 import { errorHandler } from './middleware/errors.js';
+import { ordersRouter } from './routes/orders.js';
 
 export const app = express();
 app.use(helmet());
@@ -13,6 +14,6 @@ app.use((req, _res, next) => { console.info(`${new Date().toISOString()} ${req.m
 app.get('/', (_req, res) => res.json({ name: 'DispatchOS API', status: 'running', health: '/health' }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/auth', authRouter);
+app.use('/api/orders', ordersRouter);
 app.get('/api/me', requireAuth, (req, res) => res.json({ user: req.auth }));
 app.use(errorHandler);
-
