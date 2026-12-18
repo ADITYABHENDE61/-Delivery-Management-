@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAuth, allowRoles } from '../middleware/auth.js';
 import { createOrder, getOrder, listOrders, transitionOrder } from '../services/orders.js';
 import { ORDER_STATUSES } from '../services/orderStatus.js';
+import { assignAcceptedOrder } from '../services/assignment.js';
 
 export const ordersRouter = Router();
 ordersRouter.use(requireAuth);
@@ -47,6 +48,8 @@ ordersRouter.patch('/:id/status', async (req, res, next) => {
     const id = z.string().uuid().safeParse(req.params.id);
     const body = statusSchema.safeParse(req.body);
     if (!id.success || !body.success) return res.status(400).json({ error: 'Provide a valid order id and status.' });
-    return res.json({ order: await transitionOrder(id.data, body.data.status, req.auth!) });
+    let order = await transitionOrder(id.data, body.data.status, req.auth!);
+    if (body.data.status === 'accepted') order = await assignAcceptedOrder(id.data, req.auth!.userId) ?? order;
+    return res.json({ order });
   } catch (error) { return next(error); }
 });
