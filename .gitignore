@@ -5,3 +5,6 @@ dist/
 .DS_Store
 outputs/
 work/
+*.local
+*.tsbuildinfo
+.vercel/
