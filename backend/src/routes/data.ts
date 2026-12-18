@@ -30,9 +30,9 @@ dataRouter.get('/reports/summary', allowRoles('ADMIN'), async (_req, res, next) 
         count(*) FILTER (WHERE status IN ('rider_assigned','picked_up'))::int AS active_orders,
         count(*) FILTER (WHERE status='cancelled')::int AS cancelled_orders,
         (SELECT count(*)::int FROM riders WHERE is_online=true) AS online_riders,
-        (SELECT COALESCE(avg(delivered.created_at - accepted.created_at),interval '0')
+        (SELECT COALESCE(ROUND(EXTRACT(EPOCH FROM avg(delivered.created_at - accepted.created_at))/60)::int,0)
          FROM order_events delivered JOIN order_events accepted ON accepted.order_id=delivered.order_id
-         WHERE delivered.to_status='delivered' AND accepted.to_status='accepted') AS avg_delivery_time
+         WHERE delivered.to_status='delivered' AND accepted.to_status='accepted') AS avg_delivery_minutes
        FROM orders`,
     );
     const status = await pool.query('SELECT status,count(*)::int AS count FROM orders GROUP BY status ORDER BY status');
