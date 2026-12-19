@@ -2,6 +2,15 @@
 
 DispatchOS is a delivery operations console for a Pune food and grocery network. It includes an Express/PostgreSQL API, an admin dispatch dashboard, a rider workspace, a delivery simulator, and realtime updates.
 
+## Live demo
+
+- Website: https://delivery-management-three-drab.vercel.app
+- API health: https://dispatchos-api-v1wx.onrender.com/health
+- Admin: `admin@demo.com` / `Admin@123`
+- Rider: `rider@demo.com` / `Rider@123`
+
+The hosted demo is seeded with 6 stores, 12 riders, and 200 orders. Render's free API may need time to wake after inactivity.
+
 ## Run locally
 
 Requirements: Node.js 20+, npm, and Docker Desktop.
@@ -135,7 +144,7 @@ The repository includes a Render Blueprint at `render.yaml`, a Vercel SPA rewrit
 1. In Render, create a Blueprint from this GitHub repository and select the `main` branch. Review the Blueprint plan: it creates a Node web service and PostgreSQL database.
 2. Let Render generate `JWT_SECRET`. `DATABASE_URL` is linked to the database in the Blueprint. The API health route is `/health`. If Render asks for `FRONTEND_ORIGIN` during creation, use `http://localhost:5173` temporarily; replace it after Vercel creates the real site URL.
 3. After Vercel creates the frontend URL, set the Render API service's `FRONTEND_ORIGIN` to that exact origin, such as `https://your-app.vercel.app` (no trailing slash). Save and redeploy.
-4. The service runs `npm run migrate` before each start. Seed the hosted database once from a local PowerShell terminal, using the database's **external** URL from Render:
+4. The service runs `npm run migrate` before each start. The deployed demo database has already been seeded. To seed a new hosted demo database, run this once from a local PowerShell terminal using the database's **external** URL from Render:
 
    ```powershell
    cd backend
